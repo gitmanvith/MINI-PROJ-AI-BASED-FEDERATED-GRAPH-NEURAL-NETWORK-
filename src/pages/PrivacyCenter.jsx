@@ -8,15 +8,7 @@ import {
   Fingerprint,
   Eye,
   EyeOff,
-  Activity,
-  Server,
-  RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
-  Settings2,
-  FileShield,
-  Clock,
-  ArrowUpRight
+  Settings2
 } from "lucide-react";
 
 function PrivacyCenter() {
@@ -109,7 +101,10 @@ function PrivacyCenter() {
         background: checked ? "#2563EB" : "#CBD5E1",
         position: "relative",
         transition: "0.2s",
-        flexShrink: 0
+        flexShrink: 0,
+        border: "none",
+        cursor: "pointer",
+        padding: 0
       }}
     >
       <span
@@ -208,14 +203,16 @@ function PrivacyCenter() {
               Privacy mechanisms planned for federated graph learning.
             </p>
           </div>
-          <FileShield size={21} color="#2563EB" />
+          <ShieldCheck size={21} color="#2563EB" />
         </div>
 
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-          gap: "14px"
-        }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+            gap: "14px"
+          }}
+        >
 
           {[
             {
@@ -261,18 +258,22 @@ function PrivacyCenter() {
                   style={{ marginBottom: "12px" }}
                 />
 
-                <h4 style={{
-                  fontSize: "13px",
-                  marginBottom: "8px"
-                }}>
+                <h4
+                  style={{
+                    fontSize: "13px",
+                    marginBottom: "8px"
+                  }}
+                >
                   {item.title}
                 </h4>
 
-                <p style={{
-                  fontSize: "11px",
-                  color: "#8993A5",
-                  lineHeight: "1.7"
-                }}>
+                <p
+                  style={{
+                    fontSize: "11px",
+                    color: "#8993A5",
+                    lineHeight: "1.7"
+                  }}
+                >
                   {item.description}
                 </p>
               </div>
@@ -284,12 +285,14 @@ function PrivacyCenter() {
 
       {/* PRIVACY CONFIGURATION */}
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))",
-        gap: "20px",
-        marginBottom: "24px"
-      }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))",
+          gap: "20px",
+          marginBottom: "24px"
+        }}
+      >
 
         {/* GENERAL SETTINGS */}
 
@@ -335,17 +338,22 @@ function PrivacyCenter() {
               }}
             >
               <div>
-                <h4 style={{
-                  fontSize: "12px",
-                  marginBottom: "6px"
-                }}>
+                <h4
+                  style={{
+                    fontSize: "12px",
+                    marginBottom: "6px"
+                  }}
+                >
                   {item.title}
                 </h4>
-                <p style={{
-                  fontSize: "10px",
-                  color: "#8993A5",
-                  lineHeight: "1.5"
-                }}>
+
+                <p
+                  style={{
+                    fontSize: "10px",
+                    color: "#8993A5",
+                    lineHeight: "1.5"
+                  }}
+                >
                   {item.description}
                 </p>
               </div>
@@ -371,12 +379,14 @@ function PrivacyCenter() {
             <Fingerprint size={21} color="#7C3AED" />
           </div>
 
-          <label style={{
-            display: "block",
-            fontSize: "12px",
-            color: "#64748B",
-            marginBottom: "10px"
-          }}>
+          <label
+            style={{
+              display: "block",
+              fontSize: "12px",
+              color: "#64748B",
+              marginBottom: "10px"
+            }}
+          >
             Privacy Budget (Epsilon)
           </label>
 
@@ -402,33 +412,41 @@ function PrivacyCenter() {
             <option value="5.0">5.0 - Weaker privacy</option>
           </select>
 
-          <div style={{
-            padding: "14px",
-            background: "#F2F6FF",
-            borderRadius: "8px",
-            marginBottom: "15px"
-          }}>
-            <p style={{
-              fontSize: "11px",
-              color: "#64748B",
-              marginBottom: "7px"
-            }}>
+          <div
+            style={{
+              padding: "14px",
+              background: "#F2F6FF",
+              borderRadius: "8px",
+              marginBottom: "15px"
+            }}
+          >
+            <p
+              style={{
+                fontSize: "11px",
+                color: "#64748B",
+                marginBottom: "7px"
+              }}
+            >
               Selected privacy budget
             </p>
 
-            <h2 style={{
-              fontSize: "24px",
-              color: "#2563EB"
-            }}>
+            <h2
+              style={{
+                fontSize: "24px",
+                color: "#2563EB"
+              }}
+            >
               ε = {epsilon}
             </h2>
           </div>
 
-          <p style={{
-            fontSize: "11px",
-            color: "#8993A5",
-            lineHeight: "1.7"
-          }}>
+          <p
+            style={{
+              fontSize: "11px",
+              color: "#8993A5",
+              lineHeight: "1.7"
+            }}
+          >
             A smaller epsilon generally provides a stronger
             differential privacy guarantee, subject to the
             mechanism and its composition. This selection

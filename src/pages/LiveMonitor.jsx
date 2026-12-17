@@ -1,7 +1,10 @@
+
+import { useState } from "react";
+
 import InfrastructureStatus from "../components/InfrastructureStatus";
 import EventDetails from "../components/EventDetails";
 import LiveTrafficChart from "../components/LiveTrafficChart";
-import { useState } from "react";
+import useNetworkData from "../hooks/useNetworkData";
 
 import {
   Activity,
@@ -12,60 +15,23 @@ import {
   RefreshCw
 } from "lucide-react";
 
-const events = [
-  {
-    id: "EVT-001",
-    source: "192.168.1.105",
-    destination: "10.0.0.24",
-    type: "Unusual communication frequency",
-    severity: "High",
-    time: "11:24:15"
-  },
-  {
-    id: "EVT-002",
-    source: "192.168.1.118",
-    destination: "10.0.0.31",
-    type: "Abnormal traffic volume",
-    severity: "Medium",
-    time: "11:22:42"
-  },
-  {
-    id: "EVT-003",
-    source: "192.168.1.203",
-    destination: "10.0.0.19",
-    type: "Unknown communication pattern",
-    severity: "Critical",
-    time: "11:20:09"
-  },
-  {
-    id: "EVT-004",
-    source: "192.168.1.145",
-    destination: "10.0.0.12",
-    type: "Repeated connection attempts",
-    severity: "Low",
-    time: "11:18:33"
-  },
-  {
-    id: "EVT-005",
-    source: "192.168.1.110",
-    destination: "10.0.0.42",
-    type: "Unusual data transfer",
-    severity: "High",
-    time: "11:15:20"
-  }
-];
-
 function LiveMonitor() {
   const [filter, setFilter] = useState("All");
-const [selectedEvent, setSelectedEvent] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+
+  const { events, loading, error, refreshEvents } = useNetworkData();
+
   const filteredEvents =
     filter === "All"
       ? events
       : events.filter((event) => event.severity === filter);
 
+  const suspiciousCount = events.filter(
+    (event) => event.status !== "Resolved"
+  ).length;
+
   return (
     <div className="overview-page">
-
       <div className="page-heading">
         <div>
           <h1>Live Network Monitor</h1>
@@ -77,21 +43,18 @@ const [selectedEvent, setSelectedEvent] = useState(null);
 
         <div className="last-updated">
           <span className="status-dot"></span>
-          Demonstration mode
+          {error ? "Backend disconnected" : "Backend connected"}
         </div>
       </div>
 
       <div className="stats-grid">
-
         <div className="stat-card">
           <div className="stat-card-top">
             <span className="stat-title">Network Flows</span>
             <Network size={20} />
           </div>
           <div className="stat-value">2,480</div>
-          <div className="stat-description">
-            Illustrative flow count
-          </div>
+          <div className="stat-description">Illustrative flow count</div>
         </div>
 
         <div className="stat-card">
@@ -99,10 +62,8 @@ const [selectedEvent, setSelectedEvent] = useState(null);
             <span className="stat-title">Suspicious Events</span>
             <ShieldAlert size={20} />
           </div>
-          <div className="stat-value">12</div>
-          <div className="stat-description">
-            Sample security events
-          </div>
+          <div className="stat-value">{suspiciousCount}</div>
+          <div className="stat-description">Retrieved from backend</div>
         </div>
 
         <div className="stat-card">
@@ -111,9 +72,7 @@ const [selectedEvent, setSelectedEvent] = useState(null);
             <Activity size={20} />
           </div>
           <div className="stat-value">Online</div>
-          <div className="stat-description">
-            Simulated agent status
-          </div>
+          <div className="stat-description">Simulated agent status</div>
         </div>
 
         <div className="stat-card">
@@ -121,33 +80,37 @@ const [selectedEvent, setSelectedEvent] = useState(null);
             <span className="stat-title">Telemetry</span>
             <Radio size={20} />
           </div>
-          <div className="stat-value">Ready</div>
-          <div className="stat-description">
-            Backend not connected
+          <div className="stat-value">
+            {loading ? "Loading" : error ? "Offline" : "Connected"}
           </div>
+          <div className="stat-description">Security events API</div>
         </div>
-
       </div>
-<div className="dashboard-main-grid">
-  <LiveTrafficChart />
-</div>
-<InfrastructureStatus />
-      <div className="threat-table-card">
 
+      <div className="dashboard-main-grid">
+        <LiveTrafficChart />
+      </div>
+
+      <InfrastructureStatus />
+
+      <div className="threat-table-card">
         <div className="table-header">
           <div>
             <h3>Network Security Events</h3>
-            <p>Illustrative event records for interface testing</p>
+            <p>Security events retrieved from PRISM-IDS backend</p>
           </div>
 
-          <button className="view-all-button">
+          <button
+            className="view-all-button"
+            onClick={refreshEvents}
+            disabled={loading}
+          >
             <RefreshCw size={15} />
-            Refresh
+            {loading ? "Refreshing..." : "Refresh"}
           </button>
         </div>
 
         <div className="monitor-filters">
-
           <div className="monitor-search">
             <Search size={17} />
             <input
@@ -167,12 +130,16 @@ const [selectedEvent, setSelectedEvent] = useState(null);
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
-
         </div>
+
+        {error && (
+          <p className="stat-description">
+            Unable to retrieve events: {error}
+          </p>
+        )}
 
         <div className="table-wrapper">
           <table className="threat-table">
-
             <thead>
               <tr>
                 <th>Event ID</th>
@@ -187,10 +154,10 @@ const [selectedEvent, setSelectedEvent] = useState(null);
             <tbody>
               {filteredEvents.map((event) => (
                 <tr
-  key={event.id}
-  onClick={() => setSelectedEvent(event)}
-  style={{ cursor: "pointer" }}
->
+                  key={event.id}
+                  onClick={() => setSelectedEvent(event)}
+                  style={{ cursor: "pointer" }}
+                >
                   <td className="event-id">{event.id}</td>
                   <td>{event.source}</td>
                   <td>{event.destination}</td>
@@ -206,29 +173,28 @@ const [selectedEvent, setSelectedEvent] = useState(null);
                 </tr>
               ))}
             </tbody>
-
           </table>
 
-          {filteredEvents.length === 0 && (
+          {!loading && !error && filteredEvents.length === 0 && (
             <p className="stat-description">
               No events found for this severity.
             </p>
           )}
         </div>
-
       </div>
-{selectedEvent && (
+
+      {selectedEvent && (
         <EventDetails
           event={selectedEvent}
           onClose={() => setSelectedEvent(null)}
         />
       )}
-      <p className="demo-disclaimer">
-        Demonstration interface only. Network flows, events and agent
-        status are sample values. Real telemetry and detection will
-        be connected through the PRISM-IDS backend.
-      </p>
 
+      <p className="demo-disclaimer">
+        Security events are retrieved from the backend.
+        Network flow metrics, traffic charts and agent status
+        may still contain demonstration data.
+      </p>
     </div>
   );
 }

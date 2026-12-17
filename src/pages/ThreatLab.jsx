@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FlaskConical,
   ShieldAlert,
@@ -8,12 +8,17 @@ import {
   Clock,
   Search,
   Filter,
-  Play,
   FileText,
   TrendingUp,
   Info,
-  X
+  X,
+  Monitor,
+  RefreshCw,
+  Wifi,
+  AlertTriangle
 } from "lucide-react";
+
+const API_BASE_URL = "http://127.0.0.1:8000";
 
 const scenarios = [
   {
@@ -100,7 +105,59 @@ function ThreatLab() {
   const [severityFilter, setSeverityFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedScenario, setSelectedScenario] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [showEvaluation, setShowEvaluation] = useState(false);
+
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
+
+  // Fetch actual events from the PRISM-IDS backend.
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchLiveEvents = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/events?limit=100`
+        );
+
+        if (!response.ok) {
+          throw new Error(`Backend returned HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected backend response");
+        }
+
+        if (isMounted) {
+          setLiveEvents(data);
+          setEventsError("");
+          setLastUpdated(new Date());
+        }
+      } catch (error) {
+        if (isMounted) {
+          setEventsError(error.message);
+        }
+      } finally {
+        if (isMounted) {
+          setEventsLoading(false);
+        }
+      }
+    };
+
+    fetchLiveEvents();
+
+    const interval = setInterval(fetchLiveEvents, 5000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
 
   const filteredScenarios = scenarios.filter((scenario) => {
     const matchesSearch =
@@ -120,13 +177,15 @@ function ThreatLab() {
   });
 
   const severityColor = (severity) => {
-    if (severity === "High") return "#dc2626";
+    if (severity === "Critical" || severity === "High") return "#dc2626";
     if (severity === "Medium") return "#d97706";
     return "#16a34a";
   };
 
   const statusColor = (status) => {
-    return status === "Completed" ? "#15803d" : "#b45309";
+    if (status === "Completed" || status === "Resolved") return "#15803d";
+    if (status === "Investigating") return "#2563eb";
+    return "#b45309";
   };
 
   const cardStyle = {
@@ -149,6 +208,12 @@ function ThreatLab() {
     gap: "7px"
   };
 
+  const laptopTwoEvents = liveEvents.filter(
+    (event) =>
+      event.source === "192.168.0.112" ||
+      event.destination === "192.168.0.112"
+  );
+
   return (
     <div style={{ paddingBottom: "30px" }}>
       {/* Page heading */}
@@ -167,7 +232,7 @@ function ThreatLab() {
             Threat Lab
           </h1>
           <p style={{ color: "#8491a5", fontSize: "13px", marginTop: "7px" }}>
-            Review simulated security scenarios and detection performance.
+            Inspect security scenarios and incoming endpoint events.
           </p>
         </div>
 
@@ -184,11 +249,11 @@ function ThreatLab() {
           }}
         >
           <FlaskConical size={16} />
-          Simulation Workspace
+          Security Testing Workspace
         </div>
       </div>
 
-      {/* Demo notice */}
+      {/* Information notice */}
       <div
         style={{
           ...cardStyle,
@@ -203,12 +268,12 @@ function ThreatLab() {
         <Info size={19} color="#2563eb" />
         <div>
           <strong style={{ color: "#1e40af", fontSize: "13px" }}>
-            Demonstration data
+            Live events and demonstration scenarios
           </strong>
           <p style={{ color: "#526782", fontSize: "12px", margin: "5px 0 0" }}>
-            All scenarios and evaluation metrics on this page are illustrative.
-            No real network activity is generated or tested. The evaluation
-            controls are frontend-only.
+            Incoming endpoint events are retrieved from the PRISM-IDS backend.
+            The five original scenarios and model evaluation metrics remain
+            illustrative demonstration data.
           </p>
         </div>
       </div>
@@ -224,32 +289,257 @@ function ThreatLab() {
       >
         <SummaryCard
           icon={<FlaskConical size={20} />}
-          label="Total Scenarios"
+          label="Demo Scenarios"
           value={scenarios.length}
           color="#2563eb"
         />
 
         <SummaryCard
           icon={<CheckCircle size={20} />}
-          label="Completed"
+          label="Completed Scenarios"
           value={scenarios.filter((s) => s.status === "Completed").length}
           color="#16a34a"
         />
 
         <SummaryCard
-          icon={<Clock size={20} />}
-          label="Pending"
-          value={scenarios.filter((s) => s.status === "Pending").length}
-          color="#d97706"
+          icon={<Monitor size={20} />}
+          label="Laptop 2 Events"
+          value={laptopTwoEvents.length}
+          color="#7c3aed"
         />
 
         <SummaryCard
-          icon={<ShieldAlert size={20} />}
-          label="High Severity"
-          value={scenarios.filter((s) => s.severity === "High").length}
-          color="#dc2626"
+          icon={<Activity size={20} />}
+          label="Backend Events"
+          value={liveEvents.length}
+          color="#0891b2"
         />
       </div>
+
+      {/* Live Endpoint Events */}
+      <section style={{ ...cardStyle, marginBottom: "24px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "18px"
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <Monitor size={20} color="#2563eb" />
+            <div>
+              <h3 style={{ color: "#172b4d", fontSize: "16px", margin: 0 }}>
+                Live Endpoint Events
+              </h3>
+              <p style={{ color: "#8491a5", fontSize: "12px", margin: "5px 0 0" }}>
+                Actual events received and stored by the backend.
+              </p>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "7px",
+              color: "#15803d",
+              fontSize: "11px"
+            }}
+          >
+            <Wifi size={15} />
+            Refreshes every 5 seconds
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: "#f8fafc",
+            padding: "12px",
+            borderRadius: "8px",
+            display: "flex",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "10px",
+            marginBottom: "16px"
+          }}
+        >
+          <div>
+            <span style={{ color: "#64748b", fontSize: "11px" }}>
+              Laptop 2 endpoint
+            </span>
+            <p style={{ color: "#172b4d", fontSize: "13px", fontWeight: "600", margin: "5px 0 0" }}>
+              192.168.0.112
+            </p>
+          </div>
+
+          <div>
+            <span style={{ color: "#64748b", fontSize: "11px" }}>
+              Events involving Laptop 2
+            </span>
+            <p style={{ color: "#172b4d", fontSize: "13px", fontWeight: "600", margin: "5px 0 0" }}>
+              {laptopTwoEvents.length}
+            </p>
+          </div>
+
+          <div>
+            <span style={{ color: "#64748b", fontSize: "11px" }}>
+              Last successful refresh
+            </span>
+            <p style={{ color: "#172b4d", fontSize: "12px", margin: "5px 0 0" }}>
+              {lastUpdated ? lastUpdated.toLocaleTimeString() : "Waiting..."}
+            </p>
+          </div>
+        </div>
+
+        {eventsLoading && (
+          <p style={{ color: "#64748b", fontSize: "12px" }}>
+            Loading backend events...
+          </p>
+        )}
+
+        {eventsError && (
+          <div
+            style={{
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#b91c1c",
+              padding: "13px",
+              borderRadius: "8px",
+              fontSize: "12px"
+            }}
+          >
+            <AlertTriangle size={15} style={{ verticalAlign: "middle", marginRight: "7px" }} />
+            Unable to retrieve events: {eventsError}.
+            Check that the backend is running and accessible.
+          </div>
+        )}
+
+        {!eventsLoading && !eventsError && liveEvents.length === 0 && (
+          <p style={{ color: "#8491a5", fontSize: "12px" }}>
+            No backend events have been received yet.
+          </p>
+        )}
+
+        {!eventsLoading && !eventsError && liveEvents.length > 0 && (
+          <div style={{ display: "grid", gap: "12px" }}>
+            {liveEvents.map((event) => {
+              const isLaptopTwo =
+                event.source === "192.168.0.112" ||
+                event.destination === "192.168.0.112";
+
+              return (
+                <div
+                  key={event.id}
+                  style={{
+                    border: isLaptopTwo
+                      ? "1px solid #bfdbfe"
+                      : "1px solid #e5eaf1",
+                    borderRadius: "9px",
+                    padding: "15px",
+                    background: isLaptopTwo ? "#f8fbff" : "#ffffff"
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "8px"
+                    }}
+                  >
+                    <strong style={{ color: "#26364d", fontSize: "13px" }}>
+                      {event.type || event.event_type || "Network Event"}
+                    </strong>
+
+                    <span
+                      style={{
+                        color: severityColor(event.severity),
+                        background: `${severityColor(event.severity)}15`,
+                        padding: "4px 9px",
+                        borderRadius: "20px",
+                        fontSize: "10px"
+                      }}
+                    >
+                      {event.severity || "Unclassified"}
+                    </span>
+                  </div>
+
+                  <p style={{ color: "#8491a5", fontSize: "11px" }}>
+                    Event ID: {event.id}
+                  </p>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+                      gap: "12px",
+                      fontSize: "12px"
+                    }}
+                  >
+                    <div>
+                      <span style={{ color: "#94a3b8" }}>Source</span>
+                      <p style={{ color: "#172b4d", margin: "5px 0" }}>
+                        {event.source}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span style={{ color: "#94a3b8" }}>Destination</span>
+                      <p style={{ color: "#172b4d", margin: "5px 0" }}>
+                        {event.destination}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span style={{ color: "#94a3b8" }}>Status</span>
+                      <p style={{ color: statusColor(event.status), margin: "5px 0" }}>
+                        {event.status || "Unknown"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span style={{ color: "#94a3b8" }}>Event time</span>
+                      <p style={{ color: "#172b4d", margin: "5px 0" }}>
+                        {event.time || "Not available"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isLaptopTwo && (
+                    <div
+                      style={{
+                        marginTop: "9px",
+                        color: "#2563eb",
+                        fontSize: "11px",
+                        fontWeight: "600"
+                      }}
+                    >
+                      <Monitor size={13} style={{ verticalAlign: "middle", marginRight: "5px" }} />
+                      Laptop 2 · Endpoint event
+                    </div>
+                  )}
+
+                  <button
+                    style={{
+                      ...buttonStyle,
+                      color: "#2563eb",
+                      marginTop: "12px"
+                    }}
+                    onClick={() => setSelectedEvent(event)}
+                  >
+                    <FileText size={14} />
+                    View Event Details
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Model evaluation */}
       <section style={{ ...cardStyle, marginBottom: "24px" }}>
@@ -313,12 +603,12 @@ function ThreatLab() {
 
         {!showEvaluation && (
           <p style={{ color: "#8491a5", fontSize: "12px", margin: 0 }}>
-            Open the evaluation panel to view the illustrative model metrics.
+            Open the evaluation panel to view illustrative model metrics.
           </p>
         )}
       </section>
 
-      {/* Scenario list */}
+      {/* Original demonstration scenarios */}
       <section style={cardStyle}>
         <div
           style={{
@@ -335,7 +625,7 @@ function ThreatLab() {
               Test Scenarios
             </h3>
             <p style={{ color: "#8491a5", fontSize: "12px", margin: "6px 0 0" }}>
-              Browse and inspect the available demonstration scenarios.
+              Browse and inspect the five demonstration scenarios.
             </p>
           </div>
           <span style={{ color: "#8491a5", fontSize: "12px" }}>
@@ -526,7 +816,110 @@ function ThreatLab() {
         </div>
       </section>
 
-      {/* Scenario details modal */}
+      {/* Backend event details modal */}
+      {selectedEvent && (
+        <div
+          onClick={() => setSelectedEvent(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+            zIndex: 1000
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#ffffff",
+              borderRadius: "12px",
+              padding: "25px",
+              width: "100%",
+              maxWidth: "520px",
+              boxShadow: "0 20px 50px rgba(0,0,0,0.15)"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+                marginBottom: "20px"
+              }}
+            >
+              <h3 style={{ color: "#172b4d", margin: 0 }}>
+                Endpoint Event Details
+              </h3>
+              <button
+                onClick={() => setSelectedEvent(null)}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  color: "#64748b"
+                }}
+                aria-label="Close details"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <h2 style={{ color: "#26364d", fontSize: "18px" }}>
+              {selectedEvent.type || selectedEvent.event_type || "Network Event"}
+            </h2>
+
+            <p style={{ color: "#8491a5", fontSize: "12px" }}>
+              Event ID: {selectedEvent.id}
+            </p>
+
+            <div
+              style={{
+                background: "#f8fafc",
+                borderRadius: "8px",
+                padding: "15px",
+                marginTop: "15px"
+              }}
+            >
+              {[
+                ["Source IP", selectedEvent.source],
+                ["Destination IP", selectedEvent.destination],
+                ["Severity", selectedEvent.severity],
+                ["Status", selectedEvent.status],
+                ["Event time", selectedEvent.time]
+              ].map(([label, value]) => (
+                <p key={label} style={{ color: "#526782", fontSize: "12px" }}>
+                  <strong>{label}:</strong> {value || "Not available"}
+                </p>
+              ))}
+            </div>
+
+            <p style={{ color: "#64748b", fontSize: "12px", lineHeight: "1.7" }}>
+              This event was retrieved from the PRISM-IDS backend. Its presence
+              confirms event registration, not an independently verified
+              intrusion or trained-model detection.
+            </p>
+
+            <button
+              onClick={() => setSelectedEvent(null)}
+              style={{
+                ...buttonStyle,
+                background: "#2563eb",
+                color: "#ffffff",
+                border: "none",
+                marginTop: "10px"
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Original scenario details modal */}
       {selectedScenario && (
         <div
           onClick={() => setSelectedScenario(null)}
@@ -647,7 +1040,7 @@ function ThreatLab() {
           marginTop: "22px"
         }}
       >
-        PRISM-IDS · Threat Lab · Demonstration Module
+        PRISM-IDS · Threat Lab · Live Backend Integration
       </p>
     </div>
   );

@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   FileBarChart,
@@ -7,89 +7,106 @@ import {
   ShieldAlert,
   Activity,
   Network,
-  CalendarDays,
   Search,
   Filter,
   Eye,
-  Clock,
   CheckCircle2,
   AlertTriangle,
   FileText,
   TrendingUp,
-  X
+  X,
+  RefreshCw
 } from "lucide-react";
 
-const reportData = [
-  {
-    id: "RPT-001",
-    title: "Network Security Summary",
-    category: "Network",
-    date: "15 Dec 2026",
-    severity: "High",
-    events: 24,
-    status: "Completed"
-  },
-  {
-    id: "RPT-002",
-    title: "Suspicious Communication Analysis",
-    category: "Threat Analysis",
-    date: "14 Dec 2026",
-    severity: "Critical",
-    events: 12,
-    status: "Completed"
-  },
-  {
-    id: "RPT-003",
-    title: "Graph Intelligence Assessment",
-    category: "Graph Analysis",
-    date: "13 Dec 2026",
-    severity: "Medium",
-    events: 18,
-    status: "Completed"
-  },
-  {
-    id: "RPT-004",
-    title: "Unknown Threat Investigation",
-    category: "Threat Analysis",
-    date: "12 Dec 2026",
-    severity: "High",
-    events: 9,
-    status: "Under Review"
-  },
-  {
-    id: "RPT-005",
-    title: "Infrastructure Monitoring Report",
-    category: "Infrastructure",
-    date: "11 Dec 2026",
-    severity: "Low",
-    events: 5,
-    status: "Completed"
-  }
-];
+const API_URL = "http://127.0.0.1:8000";
 
 function Reports() {
+  const [reportData, setReportData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [selectedReport, setSelectedReport] = useState(null);
   const [reportType, setReportType] = useState("All");
-  const [dateRange, setDateRange] = useState("30 days");
+  const [selectedReport, setSelectedReport] = useState(null);
 
+  // Fetch actual security events from backend
+  const fetchReports = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/events?limit=100`);
+
+      if (!response.ok) {
+        throw new Error("Unable to retrieve security events.");
+      }
+
+      const events = await response.json();
+
+      const reports = events.map((event) => ({
+        id: event.id,
+        title: `${event.type}: ${event.source} → ${event.destination}`,
+        category: "Threat Analysis",
+        date: event.time,
+        severity: event.severity,
+        events: 1,
+        status: event.status,
+        source: event.source,
+        destination: event.destination
+      }));
+
+      setReportData(reports);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Backend connection failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReports();
+
+    const interval = setInterval(fetchReports, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Search and filtering
   const filteredReports = useMemo(() => {
     return reportData.filter((report) => {
       const matchesSearch =
         report.title.toLowerCase().includes(search.toLowerCase()) ||
-        report.id.toLowerCase().includes(search.toLowerCase());
+        String(report.id).toLowerCase().includes(search.toLowerCase()) ||
+        report.source.toLowerCase().includes(search.toLowerCase()) ||
+        report.destination.toLowerCase().includes(search.toLowerCase());
 
       const matchesCategory =
         category === "All" || report.category === category;
 
-      const matchesType =
+      const matchesSeverity =
         reportType === "All" || report.severity === reportType;
 
-      return matchesSearch && matchesCategory && matchesType;
+      return matchesSearch && matchesCategory && matchesSeverity;
     });
-  }, [search, category, reportType]);
+  }, [reportData, search, category, reportType]);
 
+  // Statistics
+  const completedCount = reportData.filter(
+    (report) => report.status === "Resolved"
+  ).length;
+
+  const reviewCount = reportData.filter(
+    (report) =>
+      report.status !== "Resolved" &&
+      report.status !== "Open"
+  ).length;
+
+  const criticalCount = reportData.filter(
+    (report) => report.severity === "Critical"
+  ).length;
+
+  const totalEvents = reportData.length;
+
+  // Severity styling
   const severityStyle = (severity) => ({
     display: "inline-block",
     padding: "5px 9px",
@@ -121,9 +138,17 @@ function Reports() {
     fontSize: "10px",
     fontWeight: "600",
     background:
-      status === "Completed" ? "#DCFCE7" : "#FEF3C7",
+      status === "Resolved"
+        ? "#DCFCE7"
+        : status === "Investigating"
+        ? "#FEF3C7"
+        : "#FEE2E2",
     color:
-      status === "Completed" ? "#15803D" : "#A16207"
+      status === "Resolved"
+        ? "#15803D"
+        : status === "Investigating"
+        ? "#A16207"
+        : "#B91C1C"
   });
 
   const cardStyle = {
@@ -134,20 +159,22 @@ function Reports() {
     boxShadow: "0 2px 8px rgba(20,40,80,0.025)"
   };
 
+  // Export one report
   const handleExport = (report) => {
     const content = [
-      "PRISM-IDS SECURITY REPORT",
-      "-------------------------",
-      `Report ID: ${report.id}`,
+      "PRISM-IDS SECURITY EVENT REPORT",
+      "================================",
+      `Event ID: ${report.id}`,
       `Title: ${report.title}`,
       `Category: ${report.category}`,
       `Date: ${report.date}`,
       `Severity: ${report.severity}`,
-      `Events: ${report.events}`,
+      `Source: ${report.source}`,
+      `Destination: ${report.destination}`,
       `Status: ${report.status}`,
       "",
-      "NOTE: This report contains illustrative demonstration data.",
-      "No live backend detection records are included."
+      "Generated from PRISM-IDS backend event records.",
+      "This report represents recorded events, not independent forensic verification."
     ].join("\n");
 
     const blob = new Blob([content], {
@@ -158,31 +185,31 @@ function Reports() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = `${report.id}.txt`;
+    link.download = `PRISM-IDS-${report.id}.txt`;
     link.click();
 
     URL.revokeObjectURL(url);
   };
 
+  // Export all filtered reports
   const handleExportAll = () => {
     const content = [
-      "PRISM-IDS REPORT SUMMARY",
-      "=========================",
+      "PRISM-IDS SECURITY REPORT SUMMARY",
+      "=================================",
+      `Total Events: ${filteredReports.length}`,
       "",
       ...filteredReports.map((report) =>
         [
-          `Report ID: ${report.id}`,
+          `Event ID: ${report.id}`,
           `Title: ${report.title}`,
-          `Category: ${report.category}`,
           `Date: ${report.date}`,
           `Severity: ${report.severity}`,
-          `Events: ${report.events}`,
+          `Source: ${report.source}`,
+          `Destination: ${report.destination}`,
           `Status: ${report.status}`,
-          "-------------------------"
+          "---------------------------------"
         ].join("\n")
-      ),
-      "",
-      "Illustrative demonstration records only."
+      )
     ].join("\n");
 
     const blob = new Blob([content], {
@@ -199,100 +226,99 @@ function Reports() {
     URL.revokeObjectURL(url);
   };
 
-  const completedCount = reportData.filter(
-    (report) => report.status === "Completed"
-  ).length;
-
-  const totalEvents = reportData.reduce(
-    (total, report) => total + report.events,
-    0
-  );
-
   return (
     <div className="page-container">
 
-      {/* PAGE HEADER */}
-
+      {/* HEADER */}
       <div className="page-heading">
         <div>
-          <h2>Security Reports</h2>
+          <h2>Security Reports & Analytics</h2>
           <p>
-            Review network security reports, threat analysis
-            and graph intelligence assessments.
+            Monitor recorded security events, review threat activity
+            and export security reports.
           </p>
         </div>
 
-        <button
-          className="view-all-button"
-          onClick={handleExportAll}
-          disabled={filteredReports.length === 0}
-        >
-          <Download size={15} />
-          Export Reports
-        </button>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <button
+            className="view-all-button"
+            onClick={fetchReports}
+          >
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+
+          <button
+            className="view-all-button"
+            onClick={handleExportAll}
+            disabled={filteredReports.length === 0}
+          >
+            <Download size={15} />
+            Export Reports
+          </button>
+        </div>
       </div>
 
-      {/* SUMMARY CARDS */}
+      {/* ERROR AND LOADING */}
+      {loading && (
+        <p style={{ padding: "12px", color: "#64748B" }}>
+          Loading security reports...
+        </p>
+      )}
 
+      {error && (
+        <div style={{
+          padding: "14px",
+          marginBottom: "20px",
+          background: "#FEF2F2",
+          color: "#B91C1C",
+          borderRadius: "8px"
+        }}>
+          <AlertTriangle size={16} />
+          {" "}Backend connection error: {error}
+        </div>
+      )}
+
+      {/* SUMMARY CARDS */}
       <div className="stats-grid">
 
         <div style={cardStyle}>
           <FileBarChart size={23} color="#2563EB" />
-          <p className="stat-title">Total Reports</p>
-          <div className="stat-value">05</div>
-          <p className="stat-description">
-            Illustrative report records
-          </p>
+          <p className="stat-title">Total Events</p>
+          <div className="stat-value">{totalEvents}</div>
+          <p className="stat-description">Recorded backend events</p>
         </div>
 
         <div style={cardStyle}>
           <CheckCircle2 size={23} color="#16A34A" />
-          <p className="stat-title">Completed Reports</p>
-          <div className="stat-value">
-            {completedCount}
-          </div>
-          <p className="stat-description">
-            Sample completed records
-          </p>
+          <p className="stat-title">Resolved Events</p>
+          <div className="stat-value">{completedCount}</div>
+          <p className="stat-description">Events marked resolved</p>
         </div>
 
         <div style={cardStyle}>
           <ShieldAlert size={23} color="#DC2626" />
-          <p className="stat-title">Security Events</p>
-          <div className="stat-value">
-            {totalEvents}
-          </div>
-          <p className="stat-description">
-            Illustrative event total
-          </p>
+          <p className="stat-title">Critical Threats</p>
+          <div className="stat-value">{criticalCount}</div>
+          <p className="stat-description">Critical severity records</p>
         </div>
 
         <div style={cardStyle}>
           <Activity size={23} color="#7C3AED" />
-          <p className="stat-title">Under Review</p>
-          <div className="stat-value">01</div>
-          <p className="stat-description">
-            Sample pending report
-          </p>
+          <p className="stat-title">Under Investigation</p>
+          <div className="stat-value">{reviewCount}</div>
+          <p className="stat-description">Events being investigated</p>
         </div>
 
       </div>
 
       {/* REPORT CATEGORIES */}
-
-      <div style={{
-        ...cardStyle,
-        marginBottom: "24px"
-      }}>
-
+      <div style={{ ...cardStyle, marginBottom: "24px" }}>
         <div className="table-header">
           <div>
-            <h3>Report Categories</h3>
-            <p>
-              Available security reporting modules.
-            </p>
+            <h3>Analytics Categories</h3>
+            <p>Available security reporting areas.</p>
           </div>
-
           <FileText size={21} color="#2563EB" />
         </div>
 
@@ -306,25 +332,25 @@ function Reports() {
             {
               icon: Network,
               title: "Network Reports",
-              description: "Network activity and communication summaries",
+              description: "Recorded communication and security events",
               color: "#2563EB"
             },
             {
               icon: ShieldAlert,
               title: "Threat Reports",
-              description: "Suspicious events and threat investigations",
+              description: "Threat severity and investigation status",
               color: "#DC2626"
             },
             {
               icon: Activity,
-              title: "Graph Reports",
-              description: "Graph relationships and anomaly assessments",
+              title: "Graph Intelligence",
+              description: "Network relationships and device risk",
               color: "#7C3AED"
             },
             {
               icon: TrendingUp,
-              title: "Infrastructure Reports",
-              description: "Infrastructure monitoring and system health",
+              title: "Security Analytics",
+              description: "Recorded event statistics and summaries",
               color: "#16A34A"
             }
           ].map((item) => {
@@ -368,18 +394,11 @@ function Reports() {
       </div>
 
       {/* FILTERS */}
-
-      <div style={{
-        ...cardStyle,
-        marginBottom: "24px"
-      }}>
-
+      <div style={{ ...cardStyle, marginBottom: "24px" }}>
         <div className="table-header">
           <div>
             <h3>Report Management</h3>
-            <p>
-              Search, filter and inspect available reports.
-            </p>
+            <p>Search and filter recorded security events.</p>
           </div>
 
           <Filter size={20} color="#2563EB" />
@@ -406,7 +425,7 @@ function Reports() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search reports..."
+              placeholder="Search ID, IP address or event..."
               style={{
                 width: "100%",
                 padding: "11px 0",
@@ -430,10 +449,7 @@ function Reports() {
             }}
           >
             <option value="All">All Categories</option>
-            <option value="Network">Network</option>
             <option value="Threat Analysis">Threat Analysis</option>
-            <option value="Graph Analysis">Graph Analysis</option>
-            <option value="Infrastructure">Infrastructure</option>
           </select>
 
           <select
@@ -454,39 +470,15 @@ function Reports() {
             <option value="Low">Low</option>
           </select>
 
-          <select
-            value={dateRange}
-            onChange={(e) => setDateRange(e.target.value)}
-            style={{
-              padding: "10px",
-              border: "1px solid #E9EDF4",
-              borderRadius: "8px",
-              fontSize: "11px",
-              color: "#64748B"
-            }}
-          >
-            <option value="7 days">Last 7 days</option>
-            <option value="30 days">Last 30 days</option>
-            <option value="90 days">Last 90 days</option>
-            <option value="All time">All time</option>
-          </select>
-
         </div>
       </div>
 
       {/* REPORT TABLE */}
-
-      <div style={{
-        ...cardStyle,
-        marginBottom: "24px"
-      }}>
-
+      <div style={{ ...cardStyle, marginBottom: "24px" }}>
         <div className="table-header">
           <div>
-            <h3>Available Reports</h3>
-            <p>
-              {filteredReports.length} report(s) displayed.
-            </p>
+            <h3>Recorded Security Events</h3>
+            <p>{filteredReports.length} event(s) displayed.</p>
           </div>
         </div>
 
@@ -495,12 +487,10 @@ function Reports() {
 
             <thead>
               <tr>
-                <th>Report ID</th>
-                <th>Report Title</th>
-                <th>Category</th>
-                <th>Date</th>
+                <th>Event ID</th>
+                <th>Event Details</th>
+                <th>Date / Time</th>
                 <th>Severity</th>
-                <th>Events</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -510,15 +500,18 @@ function Reports() {
               {filteredReports.map((report) => (
                 <tr key={report.id}>
 
-                  <td className="event-id">
-                    {report.id}
-                  </td>
+                  <td className="event-id">{report.id}</td>
 
                   <td>
                     <strong>{report.title}</strong>
+                    <p style={{
+                      fontSize: "10px",
+                      color: "#8993A5",
+                      marginTop: "5px"
+                    }}>
+                      {report.source} → {report.destination}
+                    </p>
                   </td>
-
-                  <td>{report.category}</td>
 
                   <td>{report.date}</td>
 
@@ -528,8 +521,6 @@ function Reports() {
                     </span>
                   </td>
 
-                  <td>{report.events}</td>
-
                   <td>
                     <span style={statusStyle(report.status)}>
                       {report.status}
@@ -537,15 +528,11 @@ function Reports() {
                   </td>
 
                   <td>
-                    <div style={{
-                      display: "flex",
-                      gap: "7px"
-                    }}>
-
+                    <div style={{ display: "flex", gap: "7px" }}>
                       <button
                         className="view-all-button"
                         onClick={() => setSelectedReport(report)}
-                        title="View report"
+                        title="View details"
                       >
                         <Eye size={14} />
                       </button>
@@ -557,32 +544,29 @@ function Reports() {
                       >
                         <Download size={14} />
                       </button>
-
                     </div>
                   </td>
 
                 </tr>
               ))}
 
-              {filteredReports.length === 0 && (
+              {!loading && filteredReports.length === 0 && (
                 <tr>
-                  <td colSpan="8" style={{
+                  <td colSpan="6" style={{
                     textAlign: "center",
                     padding: "25px"
                   }}>
-                    No reports match your filters.
+                    No security events match your filters.
                   </td>
                 </tr>
               )}
 
             </tbody>
-
           </table>
         </div>
       </div>
 
-      {/* REPORT DETAILS */}
-
+      {/* EVENT DETAILS MODAL */}
       {selectedReport && (
         <div
           onClick={() => setSelectedReport(null)}
@@ -611,7 +595,7 @@ function Reports() {
 
             <div className="table-header">
               <div>
-                <h3>Report Details</h3>
+                <h3>Security Event Details</h3>
                 <p>{selectedReport.id}</p>
               </div>
 
@@ -619,7 +603,9 @@ function Reports() {
                 onClick={() => setSelectedReport(null)}
                 style={{
                   background: "transparent",
-                  color: "#64748B"
+                  color: "#64748B",
+                  border: "none",
+                  cursor: "pointer"
                 }}
               >
                 <X size={20} />
@@ -627,33 +613,31 @@ function Reports() {
             </div>
 
             <h2 style={{
-              fontSize: "18px",
+              fontSize: "17px",
               marginBottom: "18px"
             }}>
               {selectedReport.title}
             </h2>
 
             {[
-              ["Category", selectedReport.category],
-              ["Date", selectedReport.date],
+              ["Source Device", selectedReport.source],
+              ["Destination Device", selectedReport.destination],
+              ["Date / Time", selectedReport.date],
               ["Severity", selectedReport.severity],
-              ["Security Events", selectedReport.events],
-              ["Report Status", selectedReport.status]
+              ["Status", selectedReport.status]
             ].map(([label, value]) => (
               <div
                 key={label}
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
+                  gap: "15px",
                   padding: "12px 0",
                   borderBottom: "1px solid #EEF1F5",
                   fontSize: "12px"
                 }}
               >
-                <span style={{ color: "#8993A5" }}>
-                  {label}
-                </span>
-
+                <span style={{ color: "#8993A5" }}>{label}</span>
                 <strong>{value}</strong>
               </div>
             ))}
@@ -664,9 +648,9 @@ function Reports() {
               color: "#8993A5",
               lineHeight: "1.7"
             }}>
-              This report contains illustrative demonstration
-              records. Actual detection evidence and report
-              generation will be connected to the backend.
+              Details retrieved from recorded PRISM-IDS backend
+              security events. Severity and status reflect the
+              stored event records.
             </p>
 
             <button
@@ -679,7 +663,7 @@ function Reports() {
               onClick={() => handleExport(selectedReport)}
             >
               <Download size={15} />
-              Export This Report
+              Export Event Report
             </button>
 
           </div>
@@ -687,12 +671,11 @@ function Reports() {
       )}
 
       {/* DISCLAIMER */}
-
       <p className="demo-disclaimer">
-        PRISM-IDS Reporting Module — Demonstration interface.
-        All report records and event totals are illustrative.
-        Actual report generation will use verified backend
-        telemetry and detection results.
+        PRISM-IDS Reporting & Analytics — Displays recorded
+        backend security events. Advanced historical analytics,
+        PDF report generation and forensic investigations are
+        not yet implemented.
       </p>
 
     </div>

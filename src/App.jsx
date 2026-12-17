@@ -1,14 +1,53 @@
 
 import { useState } from "react";
+
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
+
 import Overview from "./pages/Overview";
 import LiveMonitor from "./pages/LiveMonitor";
 import GraphIntelligence from "./pages/GraphIntelligence";
+import Federation from "./pages/Federation";
+import PrivacyCenter from "./pages/PrivacyCenter";
+import ThreatLab from "./pages/ThreatLab";
+import Reports from "./pages/Reports";
+import Settings from "./pages/Settings";
+
 import "./App.css";
 
 function App() {
   const [activePage, setActivePage] = useState("Overview");
+
+  const renderPage = () => {
+    switch (activePage) {
+      case "Overview":
+        return <Overview />;
+
+      case "Live Monitor":
+        return <LiveMonitor />;
+
+      case "Graph Intelligence":
+        return <GraphIntelligence />;
+
+      case "Federation":
+        return <Federation />;
+
+      case "Privacy Center":
+        return <PrivacyCenter />;
+
+      case "Threat Lab":
+        return <ThreatLab />;
+
+      case "Reports":
+        return <Reports />;
+
+      case "Settings":
+        return <Settings />;
+
+      default:
+        return <Overview />;
+    }
+  };
 
   return (
     <div className="app-container">
@@ -21,21 +60,7 @@ function App() {
         <Topbar />
 
         <div className="page-content">
-          {activePage === "Overview" ? (
-            <Overview />
-          ) : activePage === "Live Monitor" ? (
-            <LiveMonitor />
-          ) : activePage === "Graph Intelligence" ? (
-            <GraphIntelligence />
-          ) : (
-            <div className="coming-soon">
-              <h2>{activePage}</h2>
-              <p>
-                This module is currently under development.
-                It will be integrated into PRISM-IDS soon.
-              </p>
-            </div>
-          )}
+          {renderPage()}
         </div>
       </main>
     </div>
