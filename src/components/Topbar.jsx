@@ -2,11 +2,11 @@
 import {
   Search,
   Bell,
-  ChevronDown,
-  ShieldCheck
+  LogOut,
+  ShieldCheck,
 } from "lucide-react";
 
-function Topbar() {
+function Topbar({ username, onLogout }) {
   return (
     <header className="topbar">
 
@@ -40,13 +40,14 @@ function Topbar() {
           </div>
 
           <div className="organization-info">
-            <strong>Organization Admin</strong>
-            <span>Security Administrator</span>
+            <strong>{username}</strong>
+            <span>Local account</span>
           </div>
-
-          <ChevronDown size={16} />
         </div>
 
+        <button className="icon-button" aria-label="Sign out" onClick={onLogout} title="Sign out">
+          <LogOut size={18} />
+        </button>
       </div>
 
     </header>

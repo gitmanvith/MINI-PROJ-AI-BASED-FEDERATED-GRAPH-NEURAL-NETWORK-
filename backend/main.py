@@ -1,6 +1,5 @@
 
 from datetime import datetime, timezone
-from pathlib import Path
 import sqlite3
 from typing import Literal
 
@@ -8,6 +7,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from connections.router import router as connections_router
+from connections.service import (
+    DATABASE_PATH,
+    initialize_connections_table,
+    touch_registered_devices,
+)
 from detection.anomaly_detector import AnomalyDetector
 from detection.classifier import ThreatClassifier
 from detection.risk_engine import RiskEngine
@@ -17,7 +22,7 @@ from graph_engine.graphsage_model import GraphSAGEModel
 from monitoring.traffic_processor import TrafficProcessor
 
 
-DB_PATH = Path(__file__).resolve().parent / "prism.db"
+DB_PATH = DATABASE_PATH
 
 
 def utc_now() -> str:
@@ -129,6 +134,7 @@ def initialize_database() -> None:
                     for time, incoming, outgoing in seed_flows
                 ],
             )
+        initialize_connections_table(connection)
 
 
 class EventCreate(BaseModel):
@@ -178,10 +184,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(connections_router)
 
 
 @app.post("/api/telemetry", status_code=201)
 def receive_telemetry(item: TelemetryCreate):
+    timestamp = utc_now()
     with get_connection() as connection:
         connection.execute(
             """
@@ -198,13 +206,18 @@ def receive_telemetry(item: TelemetryCreate):
                 item.protocol.upper(),
                 item.bytes_sent,
                 item.bytes_received,
-                utc_now(),
+                timestamp,
             ),
+        )
+        touch_registered_devices(
+            connection,
+            {item.source, item.destination},
+            timestamp,
         )
 
     return {
         "status": "received",
-        "timestamp": utc_now(),
+        "timestamp": timestamp,
     }
 
 

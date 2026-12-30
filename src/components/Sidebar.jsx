@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Activity,
   Network,
+  Cable,
   GitBranch,
   ShieldCheck,
   FlaskConical,
@@ -13,6 +14,7 @@ import {
 const navigationItems = [
   { name: "Overview", icon: LayoutDashboard },
   { name: "Live Monitor", icon: Activity },
+  { name: "Connections", icon: Cable },
   { name: "Graph Intelligence", icon: Network },
   { name: "Federation", icon: GitBranch },
   { name: "Privacy Center", icon: ShieldCheck },
